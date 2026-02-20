@@ -1,0 +1,7 @@
+services:
+  uploader_aio:
+    build: .
+    container_name: uploader_aio_bot
+    restart: unless-stopped
+    env_file:
+      - .env
