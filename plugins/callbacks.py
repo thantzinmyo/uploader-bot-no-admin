@@ -35,7 +35,7 @@ async def button(bot, update):
     elif "refreshForceSub" in update.data:
         if Config.UPDATES_CHANNEL:
             if str(Config.UPDATES_CHANNEL).startswith("-100"):
-                channel_chat_id = int(Config.UPDATES_CHANNEL)
+                channel_chat_id = int(Config.UPDATES_CHANNEL) if str(Config.UPDATES_CHANNEL).startswith("-100") else Config.UPDATES_CHANNEL
             else:
                 channel_chat_id = Config.UPDATES_CHANNEL
             try:
@@ -126,10 +126,17 @@ async def button(bot, update):
     elif "close" in update.data:
         await update.message.delete(True)
 
-    elif "|" in update.data:
-        await youtube_dl_call_back(bot, update)
-    elif "=" in update.data:
-        await ddl_call_back(bot, update)
+    elif "|" in update.data or "=" in update.data:
+        # Auto-mode is enabled: ignore old format-selection callbacks to avoid duplicate jobs
+        try:
+            await update.answer("Auto mode enabled. Please send the link again without pressing old buttons.", show_alert=True)
+        except Exception:
+            pass
+        try:
+            await update.message.delete(True)
+        except Exception:
+            pass
+        return
 
     else:
         await update.message.delete()

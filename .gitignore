@@ -130,3 +130,21 @@ dmypy.json
 
 
 cookies.txt
+
+# Runtime / secrets
+*.session
+*.session-journal
+*.db
+*.sqlite
+*.sqlite3
+.env
+
+# Logs & temp
+*.log
+log.txt
+__pycache__/
+
+# Downloads / caches
+downloads/
+DOWNLOADS/
+data/

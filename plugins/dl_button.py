@@ -18,6 +18,8 @@ from plugins.thumbnail import *
 from plugins.database.database import db
 logging.getLogger("pyrogram").setLevel(logging.WARNING)
 from plugins.functions.display_progress import progress_for_pyrogram, humanbytes, TimeFormatter
+from plugins.functions.userbot_session import is_premium, allowed_max_bytes
+from plugins.functions.big_upload import upload_large_via_dump
 from hachoir.metadata import extractMetadata
 from hachoir.parser import createParser
 from PIL import Image
@@ -105,12 +107,22 @@ async def ddl_call_back(bot, update):
             download_directory = os.path.splitext(download_directory)[0] + "." + "mkv"
             # https://stackoverflow.com/a/678242/4723940
             file_size = os.stat(download_directory).st_size
-        if file_size > Config.TG_MAX_FILE_SIZE:
+        maxb = allowed_max_bytes(update.from_user.id)
+        if file_size > maxb:
             await update.message.edit_caption(
                 
                 caption=Translation.RCHD_TG_API_LIMIT,
                 parse_mode=enums.ParseMode.HTML
             )
+        elif file_size > Config.TG_MAX_FILE_SIZE and is_premium(update.from_user.id):
+            # Premium/Owner: upload via user session + dump channel (supports up to 4GB)
+            await update.message.edit_caption(caption=Translation.UPLOAD_START, parse_mode=enums.ParseMode.HTML)
+            try:
+                await upload_large_via_dump(bot, update.message.chat.id, download_directory, caption=description, thumb=None, as_video=False)
+                await update.message.edit_caption(caption=Translation.AFTER_SUCCESSFUL_UPLOAD_MSG_WITH_TS.format(0, 0), parse_mode=enums.ParseMode.HTML)
+            except Exception as e:
+                await update.message.edit_caption(caption=f"❌ 4GB upload failed: {e}", parse_mode=enums.ParseMode.HTML)
+            return
         else:
             
             start_time = time.time()
@@ -203,9 +215,9 @@ async def download_coroutine(bot, session, url, file_name, chat_id, message_id, 
     downloaded = 0
     display_message = ""
     async with session.get(url, timeout=Config.PROCESS_MAX_TIMEOUT) as response:
-        total_length = int(response.headers["Content-Length"])
-        content_type = response.headers["Content-Type"]
-        if "text" in content_type and total_length < 500:
+        total_length = response.content_length or int(response.headers.get("Content-Length", 0) or 0)
+        content_type = response.headers.get("Content-Type", "")
+        if "text" in content_type and total_length and total_length < 500:
             return await response.release()
         await bot.edit_message_text(
             chat_id,
@@ -224,7 +236,7 @@ File Size: {}""".format(url, humanbytes(total_length))
                 now = time.time()
                 diff = now - start
                 if round(diff % 5.00) == 0 or downloaded == total_length:
-                    percentage = downloaded * 100 / total_length
+                    percentage = (downloaded * 100 / total_length) if total_length else 0
                     speed = downloaded / diff
                     elapsed_time = round(diff) * 1000
                     time_to_completion = round(

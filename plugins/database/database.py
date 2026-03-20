@@ -11,10 +11,10 @@ class Database:
         self.db = self._client[database_name]
         self.col = self.db.users
 
-    def new_user(self, id):
+    def new_user(self, id, name=None):
         return dict(
             id=id,
-            name=name,
+            name=name or "",
             join_date=datetime.date.today().isoformat(),
             apply_caption=True,
             upload_as_doc=False,

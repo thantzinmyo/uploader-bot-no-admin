@@ -134,3 +134,104 @@ async def info_handler(bot, update):
     )
 
 
+
+
+@Client.on_message(filters.private & filters.command(["session_set"]))
+async def session_set_cmd(bot, update: Message):
+    if int(update.from_user.id) != int(Config.OWNER_ID) and int(update.from_user.id) not in Config.ADMIN:
+        return
+    parts = (update.text or '').split(maxsplit=1)
+    if len(parts) < 2:
+        return await update.reply_text("Usage: /session_set <SESSION_STRING>")
+    session = parts[1].strip()
+    if len(session) < 50:
+        return await update.reply_text("Invalid session string")
+
+
+    # persist session into .env so it survives container rebuilds
+    try:
+        from pathlib import Path
+        envp = Path('.env')
+        txt = envp.read_text(encoding='utf-8', errors='ignore') if envp.exists() else ''
+        lines = []
+        found = False
+        for line in txt.splitlines():
+            if line.startswith('USER_SESSION_STRING='):
+                lines.append('USER_SESSION_STRING=' + session)
+                found = True
+            else:
+                lines.append(line)
+        if not found:
+            lines.append('USER_SESSION_STRING=' + session)
+        envp.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    except Exception:
+        pass
+
+    # delete incoming message to avoid leaking session
+    try:
+        await update.delete()
+    except Exception:
+        pass
+
+    from plugins.functions.userbot_session import restart_with_session
+    try:
+        await restart_with_session(session)
+        await bot.send_message(update.chat.id, "✅ Session updated and user-client restarted")
+    except Exception as e:
+        await bot.send_message(update.chat.id, f"❌ Failed: {e}")
+
+
+@Client.on_message(filters.private & filters.command(["session_status"]))
+async def session_status_cmd(bot, update: Message):
+    if int(update.from_user.id) != int(Config.OWNER_ID) and int(update.from_user.id) not in Config.ADMIN:
+        return
+    ok = bool((Config.USER_SESSION_STRING or '').strip())
+    dump = (Config.DUMP_CHANNEL or '').strip() or 'NOT_SET'
+    await update.reply_text(
+        f"Session: {'SET' if ok else 'NOT_SET'}\nDump: {dump}"
+    )
+
+
+@Client.on_message(filters.private & filters.command(["dump_set"]))
+async def dump_set_cmd(bot, update: Message):
+    if int(update.from_user.id) != int(Config.OWNER_ID) and int(update.from_user.id) not in Config.ADMIN:
+        return
+    parts = (update.text or '').split(maxsplit=1)
+    if len(parts) < 2:
+        return await update.reply_text("Usage: /dump_set <channel_id_or_username>")
+    val = parts[1].strip()
+    # persist via env file
+    try:
+        from pathlib import Path
+        envp = Path('.env')
+        txt = envp.read_text(encoding='utf-8', errors='ignore') if envp.exists() else ''
+        lines = []
+        found = False
+        for line in txt.splitlines():
+            if line.startswith('DUMP_CHANNEL='):
+                lines.append('DUMP_CHANNEL=' + val)
+                found = True
+            else:
+                lines.append(line)
+        if not found:
+            lines.append('DUMP_CHANNEL=' + val)
+        envp.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    except Exception:
+        pass
+    Config.DUMP_CHANNEL = val  # type: ignore[attr-defined]
+    await update.reply_text(f"✅ DUMP_CHANNEL set to: {val}\nRestart not required")
+
+
+
+@Client.on_message(filters.private & filters.command(["clean"]))
+async def clean_cmd(bot, update: Message):
+    if int(update.from_user.id) != int(Config.OWNER_ID) and int(update.from_user.id) not in Config.ADMIN:
+        return
+
+    await update.reply_text(
+        "❌ Auto-clean မလုပ်နိုင်ပါဘူး (Telegram bot limitation)\n\n"
+        "✅ ဖြေရှင်းနည်း:\n"
+        "• Bot ပို့ထားတဲ့ message ကို long-press → Delete လုပ်ပါ\n"
+        "• နောက်ထပ်အတွက် bot ကို message တစ်ခုပဲထုတ်အောင် already ပြင်ထားပြီးပါပြီ"
+    )
+

@@ -91,7 +91,7 @@ async def youtube_dl_call_back(bot, update):
     command_to_exec = [
         "yt-dlp",
         "-c",
-        "--max-filesize", str(Config.TG_MAX_FILE_SIZE),
+        "--max-filesize", str(allowed_max_bytes(update.from_user.id)),
         "--embed-subs",
         "-f", f"{youtube_dl_format}bestvideo+bestaudio/best",
         "--hls-prefer-ffmpeg",
@@ -105,7 +105,7 @@ async def youtube_dl_call_back(bot, update):
         command_to_exec = [
             "yt-dlp",
             "-c",
-            "--max-filesize", str(Config.TG_MAX_FILE_SIZE),
+            "--max-filesize", str(allowed_max_bytes(update.from_user.id)),
             "--bidi-workaround",
             "--extract-audio",
             "--cookies", cookies_file,
@@ -178,7 +178,8 @@ async def youtube_dl_call_back(bot, update):
                 )
                 return False
         
-        if file_size > Config.TG_MAX_FILE_SIZE:
+        maxb = allowed_max_bytes(update.from_user.id)
+        if file_size > maxb:
             await update.message.edit_caption(
                 caption=Translation.RCHD_TG_API_LIMIT.format(time_taken_for_download, humanbytes(file_size))
             )
